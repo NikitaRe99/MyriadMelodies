@@ -38,6 +38,9 @@ partial class OverlayChecks
    form.TopMost=false;form.Show();Application.DoEvents();
    var language=Field<OverlayComboBox>(form,"languageSelector");
    language.SelectedIndex=1;
+   var tips=Field<ToolTip>(form,"overlayToolTip");
+   var pin=Field<CheckBox>(form,"pinCheckBox");
+   Require(tips.GetToolTip(pin).Contains("borderless"),"Missing English overlay hint");
    Require(Field<Label>(form,"themeLabel").Text=="Theme","English labels not applied");
    Require(Field<Button>(form,"btnStartStop").Text.Contains("Start"),"English capture state not applied");
    var mode=Field<OverlayComboBox>(form,"domainUpDownMode");
@@ -68,6 +71,7 @@ partial class OverlayChecks
     Require(!Field<bool>(form,"dragging"),"Drag did not release");
    }
    language.SelectedIndex=0;Require(Field<Label>(form,"themeLabel").Text=="Тема","Russian switch-back failed");
+   Require(tips.GetToolTip(pin).Contains("без рамки"),"Missing Russian overlay hint");
    Require(mode.Text=="Вертикальный режим","Current mode text was not restored to Russian");
    language.SelectedIndex=1;form.Close();
   }

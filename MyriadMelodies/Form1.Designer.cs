@@ -41,9 +41,10 @@ namespace MyriadMelodies
             settingsPanel = new Panel();
             pinCheckBox = new CheckBox();
             opacityLabel = new Label();
+            checkColors = new OverlayButton();
+            opacitySlider = new OpacitySlider();
             opacityUpDown = new OverlayNumericUpDown();
             captureGeometry = new Label();
-            fullscreenHint = new Label();
             languageLabel = new Label();
             languageSelector = new OverlayComboBox();
             storageLabel = new Label();
@@ -254,10 +255,23 @@ namespace MyriadMelodies
             settingsPanel.Controls.Add(toleranceLabel);
             settingsPanel.Controls.Add(colorToleranceUpDown);
             settingsPanel.Controls.Add(pinCheckBox);
+            settingsPanel.Controls.Add(checkColors);
+            checkColors.Name = "checkColors";
+            checkColors.Text = "Проверить цвета";
+            checkColors.BackColor = Color.FromArgb(72, 83, 103);
+            checkColors.ForeColor = Color.FromArgb(237, 232, 218);
+            checkColors.Location = new Point(190, 155);
+            checkColors.Size = new Size(138, 28);
+            checkColors.Click += CheckColors_Click;
             settingsPanel.Controls.Add(opacityLabel);
             settingsPanel.Controls.Add(opacityUpDown);
+            settingsPanel.Controls.Add(opacitySlider);
+            opacitySlider.Name = "opacitySlider";
+            opacitySlider.AccessibleName = "Непрозрачность, %";
+            opacitySlider.Location = new Point(140, 120);
+            opacitySlider.Size = new Size(116, 30);
+            opacitySlider.ValueChanged += OpacitySlider_ValueChanged;
             settingsPanel.Controls.Add(captureGeometry);
-            settingsPanel.Controls.Add(fullscreenHint);
             settingsPanel.Controls.Add(languageLabel);
             settingsPanel.Controls.Add(languageSelector);
             settingsPanel.Controls.Add(storageLabel);
@@ -270,6 +284,7 @@ namespace MyriadMelodies
             pinCheckBox.CheckState = CheckState.Checked;
             resources.ApplyResources(pinCheckBox, "pinCheckBox");
             pinCheckBox.Name = "pinCheckBox";
+            overlayToolTip.SetToolTip(pinCheckBox, resources.GetString("pinCheckBox.ToolTip"));
             pinCheckBox.CheckedChanged += PinCheckBox_CheckedChanged;
             // 
             // opacityLabel
@@ -293,12 +308,6 @@ namespace MyriadMelodies
             resources.ApplyResources(captureGeometry, "captureGeometry");
             captureGeometry.ForeColor = Color.FromArgb(184, 193, 201);
             captureGeometry.Name = "captureGeometry";
-            // 
-            // fullscreenHint
-            // 
-            fullscreenHint.ForeColor = Color.FromArgb(184, 193, 201);
-            resources.ApplyResources(fullscreenHint, "fullscreenHint");
-            fullscreenHint.Name = "fullscreenHint";
             // 
             // languageLabel
             // 
@@ -404,10 +413,11 @@ namespace MyriadMelodies
         private OverlayNumericUpDown colorToleranceUpDown;
         private OverlayButton btnAddCustomColor;
         private CheckBox pinCheckBox;
+        private OverlayButton checkColors;
+        private OpacitySlider opacitySlider;
         private Label opacityLabel;
         private OverlayNumericUpDown opacityUpDown;
         private Label captureGeometry;
-        private Label fullscreenHint;
         private Panel previewPanel;
         private FlowLayoutPanel demonstratPanel;
         private Label previewPlaceholder;

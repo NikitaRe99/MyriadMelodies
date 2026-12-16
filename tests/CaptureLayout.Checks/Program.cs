@@ -35,6 +35,21 @@ class Checks
     maxError=worst,regions});
    Console.WriteLine($"{w}x{h}, {(spread?"spread":"vertical")}: max center error {worst:F3} px");
   }
+  foreach(var (w,h) in new[]{(1280,720),(1920,1080),(2560,1440),(3840,2160),(5120,1440),(2560,1600)})
+   foreach(bool spread in new[]{false,true})
+   {
+    var frame=new Rectangle(-w,50,w,h);
+    var zones=CaptureLayout.CreateRegions(frame,spread);
+    if(zones.Length!=6)throw new Exception("Expected six zones");
+    for(int i=0;i<6;i++)
+    {
+     var zone=zones[i];var mirror=zones[5-i];
+     if(!frame.Contains(zone)||zone.Width!=zone.Height||zone.Width!=CaptureLayout.GetAreaSize(frame.Size)
+        || Math.Abs(zone.Left+mirror.Right-frame.Left-frame.Right)>1 || zone.Top!=mirror.Top
+        || (i>0 && zones[i-1].Right>=zone.Left))
+       throw new Exception($"Invalid layout {w}x{h} spread={spread} zone={i}");
+    }
+   }
   // Переходы между опорными пропорциями и высокие разрешения.
   foreach(int h in new[]{720,1080,2160,8640})
    foreach(double aspect in new[]{4.0/3,1.4,1.6,1.7,16.0/9,21.0/9,32.0/9})

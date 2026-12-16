@@ -1,4 +1,12 @@
+# MyriadMelodies 1.1.0
+
 ## Русский
+
+- Автоматический выбор окна Genshin при первом запуске и поиск нового окна после перезапуска игры. Если вы выбрали монитор, программа запомнит его.
+- Предупреждение, если игра занимает часть экрана, и предложение перейти на захват окна.
+- Проверка прав перед отправкой нажатий. Перезапуск от имени администратора доступен по подтверждению. Если Windows отклоняет ввод, захват останавливается.
+- Цветные статусы, проверка цветов шести зон по экрану «Стили интерфейса» и ползунок непрозрачности.
+- Настройки версии 1.0.0 совместимы.
 
 **MyriadMelodies** — компактный помощник для ритм-игры в Genshin Impact.
 Он захватывает окно игры или экран, распознаёт цвета нот в шести зонах
@@ -16,10 +24,10 @@
 - **Полная версия** — работает без установки .NET.
 - **Компактная версия** — требуется [.NET Desktop Runtime 10 x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
 
-Остальные библиотеки встроены в обе версии. Нужны Windows 10 версии 2004
-или новее либо Windows 11. Для отображения поверх игры используйте
-оконный режим или режим без рамки. Нажмите «Старт» и вернитесь в игру:
-когда игра неактивна, нажатия приостанавливаются.
+Остальные библиотеки встроены в обе версии. Поддерживаются Windows 10
+(начиная с версии 2004) и Windows 11. Для отображения поверх игры используйте
+оконный режим или режим без рамки. Нажмите «Старт» и вернитесь в игру.
+Когда игра неактивна, нажатия приостанавливаются.
 
 [Русское описание и скриншоты](https://github.com/NikitaRe99/MyriadMelodies/blob/main/README.ru.md)
 
@@ -28,6 +36,12 @@
 ---
 
 ## English
+
+- Automatic Genshin window selection and rediscovery after a game restart. Saved display selections take priority.
+- An option to switch to window capture if the game only covers part of the display.
+- Privilege checks and an optional restart as administrator. Capture stops if Windows rejects keyboard input.
+- Color-coded status, a six-zone color check for Interface Styles and an opacity slider.
+- Existing 1.0.0 settings remain compatible.
 
 **MyriadMelodies** is a compact assistant for the Genshin Impact rhythm game.
 It captures the game window or a display, detects note colors in six regions

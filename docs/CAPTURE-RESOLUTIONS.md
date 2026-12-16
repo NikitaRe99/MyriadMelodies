@@ -102,3 +102,5 @@ Display capture uses monitor bounds; window capture uses the client area
 without the title bar or borders. Coordinates must match the game image in
 physical pixels. Letterboxing inside the image is not detected automatically.
 The application uses PerMonitorV2 and accounts for monitor offsets.
+
+For 1280×720, 1920×1080, 2560×1440, 3840×2160, 5120×1440 and 2560×1600, tests check bounds, symmetry, size and zone order in both modes. Actual game frames are still needed to verify alignment at these sizes.

@@ -38,8 +38,8 @@ namespace MyriadMelodies
             return new OverlayPreferences
             {
                 MonitorDeviceName=(monitorSelector.SelectedItem as MonitorOption)?.DeviceName,
-                WindowProcessName=SelectedGameWindow?.ProcessName,
-                WindowTitle=SelectedGameWindow?.Title,
+                WindowProcessName=SelectedGameWindow?.ProcessName ?? (WaitingForGame ? preferredProcess : null),
+                WindowTitle=SelectedGameWindow?.Title ?? (WaitingForGame ? preferredTitle : null),
                 ModeIndex=domainUpDownMode.SelectedIndex,
                 ThemeName=(comboStyle.SelectedItem as ColorPaletteStyle)?.Name,
                 Language=UiText.English?"en":"ru",
@@ -54,6 +54,7 @@ namespace MyriadMelodies
         }
         private void RestoreOverlayPreferences(OverlayPreferences saved)
         {
+            if (WaitingForGame) { preferredProcess = saved.WindowProcessName; preferredTitle = saved.WindowTitle; }
             int[] savedKeys=LaneBindings.Normalize(saved.ZoneKeys);
             for(int i=0;i<AreaKeys.Length;i++) AreaKeys[i]=(Keys)savedKeys[i];
             for(int i=0;i<monitorSelector.Items.Count;i++)
@@ -91,7 +92,7 @@ namespace MyriadMelodies
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             base.OnFormClosing(e);
-            if(e.Cancel || IsInDesigner || settingsStore==null) return;
+            if(restarting || e.Cancel || IsInDesigner || settingsStore==null) return;
             try
             {
                 settingsStore.Save(CapturePreferences());

@@ -56,13 +56,6 @@ namespace MyriadMelodies
         [DllImport("user32.dll", SetLastError = true)]
         private static extern uint SendInput(uint inputCount, ref Input inputs, int inputSize);
 
-        [DllImport("user32.dll")]
-        private static extern void keybd_event(
-            byte virtualKey,
-            byte scanCode,
-            uint flags,
-            UIntPtr extraInfo);
-
         public static void Send(Keys key, bool isDown)
         {
             uint flags=GetFlags(key,isDown);
@@ -80,13 +73,8 @@ namespace MyriadMelodies
             };
 
             if (SendInput(1, ref input, InputSize) == 0)
-            {
-                keybd_event(
-                    (byte)key,
-                    0,
-                    flags,
-                    UIntPtr.Zero);
-            }
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(),
+                    $"SendInput ({key}, {(isDown ? "down" : "up")})");
         }
         internal static uint GetFlags(Keys key,bool isDown)
         {
@@ -137,6 +125,37 @@ namespace MyriadMelodies
             schedulerThread.Start();
         }
 
+        private System.ComponentModel.Win32Exception failure;
+        public System.ComponentModel.Win32Exception Failure { get { lock(sync) return failure; } }
+
+        public bool ResetFailure()
+        {
+            lock(sync)
+            {
+                if (failure == null) return true;
+                failure = null;
+                ReleaseAllCore();
+                return failure == null;
+            }
+        }
+
+        // Failed releases stay marked down for a retry on Stop or before restart.
+        private bool TrySend(KeyState state, bool down)
+        {
+            if (down && failure != null) return false;
+            try
+            {
+                send(state.Key, down);
+                state.IsDown = down;
+                return true;
+            }
+            catch (System.ComponentModel.Win32Exception error)
+            {
+                failure ??= error;
+                return false;
+            }
+        }
+
         public bool IsPressed(int index)
         {
             lock (sync)
@@ -166,11 +185,10 @@ namespace MyriadMelodies
                 if (state.Pending)
                     return;
                 state.Key = key;
-                state.IsDown = true;
+                if (!TrySend(state, true)) return;
                 state.Pending = true;
                 state.ReleaseAt = GetDeadline(durationMilliseconds);
                 state.CooldownEndsAt = 0;
-                send(key, true);
                 Monitor.Pulse(sync);
             }
         }
@@ -187,8 +205,7 @@ namespace MyriadMelodies
                 state.Pending = false;
                 state.ReleaseAt = 0;
                 state.CooldownEndsAt = 0;
-                send(key, true);
-                state.IsDown = true;
+                TrySend(state, true);
             }
         }
 
@@ -197,14 +214,8 @@ namespace MyriadMelodies
             KeyState state = states[index];
             lock (sync)
             {
-                state.Pending = false;
-                state.ReleaseAt = 0;
-                state.CooldownEndsAt = 0;
-                if (!state.IsDown)
-                    return;
-
-                send(state.Key, false);
-                state.IsDown = false;
+                if (!state.IsDown) return;
+                ReleaseCore(state);
                 Monitor.Pulse(sync);
             }
         }
@@ -227,16 +238,14 @@ namespace MyriadMelodies
                     state.Pending = false;
                     state.ReleaseAt = 0;
                     state.CooldownEndsAt = 0;
-                    send(key, true);
-                    state.IsDown = true;
+                    TrySend(state, true);
                     return;
                 }
 
                 if (state.Pending)
                     return;
 
-                send(key, false);
-                send(key, true);
+                if (!TrySend(state, false) || !TrySend(state, true)) return;
                 state.Pending = true;
                 state.ReleaseAt = 0;
                 state.CooldownEndsAt = GetDeadline(cooldownMilliseconds);
@@ -275,8 +284,7 @@ namespace MyriadMelodies
             state.ReleaseAt = 0;
             state.CooldownEndsAt = 0;
             if (state.IsDown)
-                send(state.Key, false);
-            state.IsDown = false;
+                TrySend(state, false);
         }
 
         private void SchedulerLoop()
@@ -294,11 +302,7 @@ namespace MyriadMelodies
                         {
                             if (state.ReleaseAt <= now)
                             {
-                                if (state.IsDown)
-                                    send(state.Key, false);
-                                state.IsDown = false;
-                                state.Pending = false;
-                                state.ReleaseAt = 0;
+                                ReleaseCore(state);
                             }
                             else
                             {

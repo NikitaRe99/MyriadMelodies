@@ -33,6 +33,17 @@ namespace MyriadMelodies
         }
     }
 
+    internal sealed class CapturePrompt : OverlayDialog
+    {
+        public CapturePrompt(string title, string message, string action, string cancel)
+            : base(title, new Size(410, 192))
+        {
+            Controls.Add(new Label { Text = message, Bounds = new Rectangle(16, 50, 378, 86) });
+            CancelButton = AddAction(cancel, DialogResult.Cancel, new Rectangle(16, 144, 138, 32), false);
+            AddAction(action, DialogResult.OK, new Rectangle(162, 144, 232, 32), true);
+        }
+    }
+
     internal sealed class CaptureSourceUnavailableException : InvalidOperationException
     {
         public CaptureSourceUnavailableException(string message) : base(message) { }

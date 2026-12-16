@@ -131,7 +131,7 @@ namespace MyriadMelodies
             }
             keyInput.ReleaseAll();
             Interlocked.Exchange(ref pendingColorReady,null)?.TrySetException(new InvalidOperationException(UiText.T("Окно игры закрыто.")));
-            UpdateCaptureState();captureStatus.Text=UiText.T("● Окно закрыто");
+            UpdateCaptureState();
         }
         private void MainInfo()
         {
@@ -235,6 +235,7 @@ namespace MyriadMelodies
 
         private void StartGpuCapture(bool renderPreview = true)
         {
+            if (WaitingForGame) throw new CaptureSourceUnavailableException(UiText.T("Запустите игру и дождитесь появления окна."));
             // Проверяем состояние окна до расчёта геометрии: у свёрнутого
             // клиентская область может иметь нулевую высоту.
             if(SelectedGameWindow is WindowCaptureTarget selectedWindow)
@@ -295,11 +296,12 @@ namespace MyriadMelodies
                         request.TrySetResult(sample);
                     }
                 }
-                if(!CanSendInput())
+                IntPtr foreground = WindowCaptureGeometry.GetForegroundWindow();
+                if(!CanSendInput(foreground))
                 {
                     keyInput.ReleaseAll();ResetShortPressLatches();
                 }
-                else if (suppressKeyInput == 0)
+                else if (suppressKeyInput == 0 && InputAllowed(foreground))
                 {
                     for (int i = 0; i < capturedCount; i++)
                         compareMethod(e.Colors[i], i);
@@ -339,10 +341,9 @@ namespace MyriadMelodies
             }
         }
 
-        private bool CanSendInput()
+        private bool CanSendInput(IntPtr foreground)
         {
             IntPtr target=Volatile.Read(ref inputTargetWindow);
-            IntPtr foreground=WindowCaptureGeometry.GetForegroundWindow();
             return target!=IntPtr.Zero ? foreground==target : gameWindowCheck(foreground) &&
                 WindowCaptureGeometry.MonitorFromWindow(foreground,2)==Volatile.Read(ref inputMonitor);
         }
@@ -376,6 +377,7 @@ namespace MyriadMelodies
                 UpdateCaptureState();
                 if (!colorSamplingWasActive)
                 {
+                    SetError("● Ошибка захвата");
                     OverlayMessageDialog.ShowError(this,UiText.T("Ошибка GPU-захвата"),e.Exception);
                 }
             });}
@@ -473,13 +475,15 @@ namespace MyriadMelodies
             {
                 screenCapture.Stop();
                 keyInput.ReleaseAll();
-                UpdateCaptureState();
-
+                if (keyInput.Failure != null) ShowInputFailure();
+                else UpdateCaptureState();
             }
             else
             {
                 try
                 {
+                    errorStatus = null;
+                    if (!PrepareInput()) return;
                     StartGpuCapture();
                     UpdateCaptureState();
                 }
@@ -487,6 +491,7 @@ namespace MyriadMelodies
                 {
                     screenCapture.Stop();keyInput.ReleaseAll();
                     UpdateCaptureState();
+                    if (exception is not CaptureSourceUnavailableException) SetError("● Ошибка захвата");
                     OverlayMessageDialog.ShowError(this,UiText.T("Не удалось запустить захват"),exception);
                 }
 
@@ -565,6 +570,12 @@ namespace MyriadMelodies
             using(var preparation=new ThemeCapturePreparationDialog(domainUpDownMode.Text))
                 if(preparation.ShowDialog(owner)!=DialogResult.OK) return null;
             cancellation.ThrowIfCancellationRequested();
+            Color[] colors = await SampleZonesAsync(cancellation);
+            return (colors[4], colors[1]);
+        }
+
+        private async Task<Color[]> SampleZonesAsync(CancellationToken cancellation)
+        {
             bool temporaryCapture=!screenCapture.IsRunning;
             var request=new TaskCompletionSource<Color[]>(TaskCreationOptions.RunContinuationsAsynchronously);
             Interlocked.Exchange(ref pendingColorReady,request);
@@ -576,7 +587,7 @@ namespace MyriadMelodies
                 catch(TimeoutException exception)
                 {throw new TimeoutException(UiText.T("Не удалось быстро получить цвета областей."),exception);}
                 cancellation.ThrowIfCancellationRequested();
-                return (colors[4],colors[1]);
+                return colors;
             }
             finally
             {
@@ -696,7 +707,13 @@ namespace MyriadMelodies
 
         private void DomainUpDownMode_SelectedItemChanged(object sender, EventArgs e)
         {
-            RecalculateCaptureRegions();
+            if (refreshingSources || keyInput == null) return;
+            if (sender == monitorSelector)
+            {
+                errorStatus = null;
+                SourceChanged();
+            }
+            else RecalculateCaptureRegions();
             if (screenCapture.IsRunning)
             {
                 try
@@ -716,6 +733,7 @@ namespace MyriadMelodies
         private void RecalculateCaptureRegions()
         {
             if(domainUpDownMode.SelectedIndex<0) return;
+            if (WaitingForGame) { captureGeometry.Text = UiText.T("Запустите игру и дождитесь появления окна."); return; }
             if(SelectedGameWindow is WindowCaptureTarget window)
             {
                 if(!window.IsAvailable){captureGeometry.Text=UiText.T("Окно игры закрыто");return;}

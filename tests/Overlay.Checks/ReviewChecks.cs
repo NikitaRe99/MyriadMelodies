@@ -52,10 +52,14 @@ partial class OverlayChecks
   }
   using(var form=CreateForm())
   {
-   Require(!Field<Timer>(form,"captureSourceTimer").Enabled,"Idle form still polls capture sources");
+   var timer=Field<Timer>(form,"captureSourceTimer");
+   var source=Field<OverlayComboBox>(form,"monitorSelector");
+   Require(timer.Enabled && timer.Interval>=1000,"Missing low-frequency window discovery");
+   source.SelectedIndex=source.Items.Count-1;
+   Require(!timer.Enabled,"Idle display capture still polls sources");
    form.Close();
   }
   if(File.Exists(SettingsPath))File.Delete(SettingsPath);
-  Console.WriteLine("PASS rename preserves custom input behavior, selected-item insertion/replacement and invalid-move rollback; idle source polling stopped.");
+  Console.WriteLine("PASS rename preserves custom input behavior, selected-item insertion/replacement and invalid-move rollback; idle display polling stopped.");
  }
 }

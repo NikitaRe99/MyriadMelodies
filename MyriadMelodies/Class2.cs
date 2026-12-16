@@ -186,6 +186,11 @@ namespace MyriadMelodies
                 ColorIndicator.SwatchColor = color;
                 ColorLabel.Text = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
             }
+            SetPressed(isPressed);
+        }
+
+        public void SetPressed(bool isPressed)
+        {
             ActionIndicator.SwatchColor = isPressed ? Color.FromArgb(125, 235, 187) : Color.FromArgb(77, 91, 117);
         }
 

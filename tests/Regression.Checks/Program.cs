@@ -30,13 +30,42 @@ class RegressionChecks
   while(!condition() && DateTime.UtcNow<end){Application.DoEvents();Thread.Sleep(10);}
   Require(condition(),message);
  }
+ static void CheckRejectedInput()
+ {
+  bool rejectDown=true,rejectUp=false;
+  Action<Keys,bool> send=(_,down)=>{if(down?rejectDown:rejectUp)throw new System.ComponentModel.Win32Exception(5);};
+  var type=App.GetType("MyriadMelodies.KeyInputDispatcher");
+  using var dispatcher=(IDisposable)Activator.CreateInstance(type,new object[]{1,send});
+  object Invoke(string method,params object[] args)=>type.GetMethod(method).Invoke(dispatcher,args);
+  bool Failed()=>type.GetProperty("Failure").GetValue(dispatcher)!=null;
+  bool Down()=>(bool)Invoke("IsPressed",0);
+  Invoke("TapOrRelease",0,Keys.A,10);
+  Require(Failed()&&!Down(),"Rejected tap marked pressed");
+  Invoke("ResetFailure");Invoke("Press",0,Keys.A);
+  Require(Failed()&&!Down(),"Rejected hold marked pressed");
+  Invoke("ResetFailure");rejectDown=false;rejectUp=true;
+  Invoke("TapOrRelease",0,Keys.A,10);
+  Wait(Failed,"Scheduled release error lost");
+  Require(Down(),"Failed release lost before retry");
+  rejectUp=false;
+  Require((bool)Invoke("ResetFailure")&&!Down(),"Release retry failed");
+  Invoke("Press",0,Keys.A);rejectDown=true;
+  Invoke("PressOrRetrigger",0,Keys.A,50);
+  Require(Failed()&&!Down(),"Rejected retrigger marked pressed");
+ }
  [STAThread] static int Main(string[] args)
  {
+  // Keep the theme catalog independent of the current user's saved order.
+  System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"MyriadMelodies.portable"),"portable");
   Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);Application.EnableVisualStyles();
   Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
   try
   {
    string folder=Path.GetFullPath("artifacts/tests/regression-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
+   CheckRejectedInput();
+   var integrity=App.GetType("MyriadMelodies.InputIntegrity");
+   Require(integrity.GetMethod("Read",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{Environment.ProcessId}) is int,"Cannot query own integrity");
+   Require(!(bool)integrity.GetMethod("IsHigher").Invoke(null,new object[]{Environment.ProcessId}),"Equal integrity rejected");
    var events=new List<(Keys Key,bool Down)>();
    object store=Activator.CreateInstance(App.GetType("MyriadMelodies.OverlaySettingsStore"),new object[]{Path.Combine(folder,"settings.json")});
    Action<Keys,bool> fake=(key,down)=>{lock(events)events.Add((key,down));};
@@ -49,6 +78,12 @@ class RegressionChecks
    var styles=(IList)catalog.GetField("MutableStyles",BindingFlags.NonPublic|BindingFlags.Static).GetValue(null);
    object standard=styles[0];
    Color GetColor(object style,string name)=>(Color)styleType.GetProperty(name).GetValue(style);
+   var sample=new[]{Color.White,GetColor(standard,"LongPressColor"),Color.White,Color.White,GetColor(standard,"ShortPressColor"),Color.White};
+   Require(((IList)Call(form,"MismatchedZones",sample,standard)).Count==0,"Valid interface preview rejected");
+   sample[1]=Color.White;sample[5]=GetColor(standard,"LongPressFlashColor");
+   var differences=(IList)Call(form,"MismatchedZones",sample,standard);
+   Require(differences.Count==2 && (string)differences[0]=="S" && (string)differences[1]=="L","Wrong mismatched zones");
+   Console.WriteLine("PASS input failure/retry, process integrity and six-zone theme diagnostics.");
    string path=Path.Combine(folder,"palettes.json");
    object custom=catalog.GetMethod("AddCustomStyle").Invoke(null,new object[]{"standard-copy",GetColor(standard,"ShortPressColor"),GetColor(standard,"LongPressColor"),Enum.Parse(flashType,"Colored"),path});
    Require((bool)styleType.GetProperty("UsesStandardInput").GetValue(custom),"Colored standard copy lost hold behavior");
@@ -109,6 +144,7 @@ class RegressionChecks
  static void CheckGpu(MainForm form,object dispatcher,bool[] inputAllowed)
  {
   var capture=Field<GpuScreenCapture>(form,"screenCapture");
+  var source=Field<MyriadMelodies.Controls.OverlayComboBox>(form,"monitorSelector");source.SelectedIndex=source.Items.Count-1;
   var callback=(EventHandler<GpuFrameCapturedEventArgs>)Delegate.CreateDelegate(typeof(EventHandler<GpuFrameCapturedEventArgs>),form,typeof(MainForm).GetMethod("ScreenCapture_FrameCaptured",Private));
   capture.FrameCaptured-=callback;
   var failureCallback=(EventHandler<CaptureFailedEventArgs>)Delegate.CreateDelegate(typeof(EventHandler<CaptureFailedEventArgs>),form,typeof(MainForm).GetMethod("ScreenCapture_CaptureFailed",Private));

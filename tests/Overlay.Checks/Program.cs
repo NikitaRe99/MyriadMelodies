@@ -33,6 +33,7 @@ partial class OverlayChecks
  static int RunThemeFlow()
  {
   using var form=CreateForm();
+  var source=Field<OverlayComboBox>(form,"monitorSelector");source.SelectedIndex=source.Items.Count-1;
   var capture=Field<GpuScreenCapture>(form,"screenCapture");
   int frames=0,phase=0;Exception failure=null;
   capture.FrameCaptured+=(s,e)=>Interlocked.Increment(ref frames);
@@ -73,6 +74,7 @@ partial class OverlayChecks
  static int RunEditFlow()
  {
   using var form=CreateForm();
+  var source=Field<OverlayComboBox>(form,"monitorSelector");source.SelectedIndex=source.Items.Count-1;
   var capture=Field<GpuScreenCapture>(form,"screenCapture");
   int phase=0,frames=0;Exception failure=null;
   capture.FrameCaptured+=(s,e)=>Interlocked.Increment(ref frames);
@@ -111,6 +113,8 @@ partial class OverlayChecks
  }
  [STAThread] static int Main(string[] args)
  {
+  // Keep the theme catalog independent of the current user's saved order.
+  System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"MyriadMelodies.portable"),"portable");
   Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
   Application.EnableVisualStyles();
   Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -209,7 +213,16 @@ partial class OverlayChecks
    Require(Field<OverlayNumericUpDown>(form,"opacityUpDown").Visible,"Cannot open settings");
    Field<OverlayNumericUpDown>(form,"opacityUpDown").Value=85;
    Require(Math.Abs(form.Opacity-.85)<.001,"Opacity control does not work");
-   Field<OverlayNumericUpDown>(form,"opacityUpDown").Value=96;
+   var slider=Field<OpacitySlider>(form,"opacitySlider");
+   Require(slider.Visible && slider.Value==85,"Numeric value did not move slider");
+   slider.Value=75;
+   Require(form.Opacity==.75 && Field<OverlayNumericUpDown>(form,"opacityUpDown").Value==75,"Slider failed to change opacity");
+   slider.Value=96;
+   var sources=Field<OverlayComboBox>(form,"monitorSelector");
+   Require(sources.SelectedItem.GetType().Name!="MonitorOption","Display selected on first run");
+   if(sources.SelectedItem.GetType().Name=="WaitingOption")
+       Require(!Field<Button>(form,"btnStartStop").Enabled,"Started without a game");
+   sources.SelectedIndex=sources.Items.Count-1;
    Click(form,"btnShow"); Save(form,"expanded");
    var flow=Field<FlowLayoutPanel>(form,"demonstratPanel");
    Require(flow.Controls.Count==6,"Not all six previews created");
@@ -328,6 +341,8 @@ partial class OverlayChecks
     Require(Field<OverlayComboBox>(restored,"domainUpDownMode").SelectedIndex==1,"Mode was not restored");
     Require(Field<OverlayComboBox>(restored,"comboStyle").SelectedIndex==2,"Theme was not restored");
     Require(Field<OverlayNumericUpDown>(restored,"colorToleranceUpDown").Value==37,"Tolerance was not restored");
+    Require(Field<OpacitySlider>(restored,"opacitySlider").Value==89,"Slider value not restored");
+    Require(Field<OverlayComboBox>(restored,"monitorSelector").SelectedItem.GetType().Name=="MonitorOption","Display preference lost");
     Require(Field<OverlayNumericUpDown>(restored,"opacityUpDown").Value==89,"Opacity was not restored");
     Require(!restored.TopMost,"Pin setting was not restored");
     Require(Field<Keys[]>(restored,"AreaKeys")[0]==Keys.NumPad7,"Key binding was not restored");

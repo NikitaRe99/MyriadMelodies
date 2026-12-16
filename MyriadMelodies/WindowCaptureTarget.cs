@@ -81,7 +81,7 @@ namespace MyriadMelodies
             },IntPtr.Zero);
             return windows;
         }
-        private static int GetProcessId(IntPtr handle){GetWindowThreadProcessId(handle,out uint id);return (int)id;}
+        internal static int GetProcessId(IntPtr handle){GetWindowThreadProcessId(handle,out uint id);return (int)id;}
         private delegate bool EnumWindowProc(IntPtr handle,IntPtr param);
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowProc callback,IntPtr param);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr handle);

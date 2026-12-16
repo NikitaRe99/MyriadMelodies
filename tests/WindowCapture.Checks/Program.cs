@@ -17,11 +17,14 @@ class WindowChecks
  sealed class Target : Form
  {
   public int Phase;
+  [System.Runtime.InteropServices.DllImport("user32.dll")]
+  static extern bool GetClientRect(IntPtr window,out Rectangle bounds);
+  public Size ActualSize => GetClientRect(Handle,out var bounds) ? bounds.Size : throw new InvalidOperationException();
   public Target(){Text="Window capture test";ClientSize=new Size(960,540);StartPosition=FormStartPosition.Manual;Location=new Point(80,80);DoubleBuffered=true;}
   protected override void OnPaint(PaintEventArgs e)
   {
    e.Graphics.Clear(Color.FromArgb(25,30,35));
-   var regions=Regions(ClientSize);
+   var regions=Regions(ActualSize);
    for(int i=0;i<6;i++){using var brush=new SolidBrush(Colors[(i+Phase)%6]);var rect=regions[i];rect.Inflate(3,3);e.Graphics.FillRectangle(brush,rect);}
   }
  }
@@ -35,6 +38,8 @@ class WindowChecks
  }
  [STAThread] static int Main()
  {
+  // Keep the theme catalog independent of the current user's saved order.
+  System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"MyriadMelodies.portable"),"portable");
   Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);Application.EnableVisualStyles();
   Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
   try
@@ -66,6 +71,20 @@ class WindowChecks
     typeof(MainForm).GetMethod("UpdateCaptureState",Private).Invoke(main,null);
     Require(Field<Button>(main,"btnStartStop").BackColor==Color.FromArgb(218,153,141),"Running capture did not show the red Stop button");
    }
+   int prompts=0;
+   EventHandler closePrompt=(s,e)=>
+   {
+    foreach(Form dialog in Application.OpenForms)
+     if(dialog.GetType().Name=="CapturePrompt")
+     {
+      prompts++;dialog.DialogResult=DialogResult.Cancel;dialog.Close();break;
+     }
+   };
+   Application.Idle+=closePrompt;
+   try {typeof(MainForm).GetMethod("OfferRestart",Private).Invoke(main,null);}
+   finally {Application.Idle-=closePrompt;}
+   Require(prompts==1 && main.Visible && !capture.IsRunning,"Cancelled restart closed the main form");
+   Require((bool)typeof(MainForm).GetMethod("PrepareInput",Private).Invoke(main,null),"Equal privileges blocked");
    Start();Wait(()=>Matches(0),"Window pixels/client offset mismatch");
    Require(!selector.Enabled && !Field<OverlayComboBox>(main,"domainUpDownMode").Enabled && !Field<OverlayComboBox>(main,"comboStyle").Enabled && !Field<Button>(main,"btnAddCustomColor").Enabled,"Capture controls are not consistently locked");
    using var cover=new Form{Text="Occlusion test",StartPosition=FormStartPosition.Manual,Bounds=target.Bounds,BackColor=Color.Magenta};
@@ -77,6 +96,22 @@ class WindowChecks
    target.ClientSize=new Size(1120,700);target.Phase=3;latest=null;target.Invalidate();
    Wait(()=>Matches(3),"Resize did not rebuild client zones");
    Require(capture.DeviceCreationCount==deviceCount,"Window resize recreated the D3D device");
+   void ResizeAndCheck(Size requested)
+   {
+    target.ClientSize=requested;
+    target.Phase++;latest=null;target.Invalidate();
+    Wait(()=>Matches(target.Phase),"Resize failed "+target.ActualSize);
+    Console.WriteLine($"PASS requested {requested}, actual Win32 client {target.ActualSize} ({target.FormBorderStyle})");
+   }
+   ResizeAndCheck(new Size(1280,720));
+   ResizeAndCheck(new Size(1920,1080));
+   ResizeAndCheck(new Size(2560,1440));
+   target.FormBorderStyle=FormBorderStyle.None;
+   target.Location=Point.Empty;
+   ResizeAndCheck(new Size(2560,1440));
+   target.FormBorderStyle=FormBorderStyle.Sizable;
+   target.ClientSize=new Size(1120,700);target.Phase=3;latest=null;target.Invalidate();
+   Wait(()=>Matches(3),"Restore original test size");
    target.WindowState=FormWindowState.Minimized;
    Wait(()=>!capture.IsRunning,"Minimized window capture was not stopped");
    Require(Field<Button>(main,"btnStartStop").BackColor==startColor,"Stopped capture did not restore the green Start color");

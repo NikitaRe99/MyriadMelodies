@@ -58,12 +58,12 @@ namespace MyriadMelodies
             monitorLabel.Text=UiText.T("Захват");
             overlayToolTip.SetToolTip(monitorSelector,UiText.T("Экран или окно Genshin. Запустите игру и раскройте список, чтобы обновить окна."));
             captureSourceTimer=new System.Windows.Forms.Timer(components){Interval=150};
-            captureSourceTimer.Tick+=(s,e)=>ValidateWindowCapture();
+            captureSourceTimer.Tick+=(s,e)=>CheckSource();
             settingsExpanded = false;
             previewPlaceholder.Visible = false;
             DoubleBuffered = true;
             foreach(Control control in new Control[]{this,headerPanel,titleLabel,captureStatus,compactPanel,settingsPanel,previewPanel,demonstratPanel,
-                monitorLabel,modeLabel,themeLabel,toleranceLabel,opacityLabel,captureGeometry,fullscreenHint,languageLabel,storageLabel})
+                monitorLabel,modeLabel,themeLabel,toleranceLabel,opacityLabel,captureGeometry,languageLabel,storageLabel})
             {
                 control.MouseDown-=OverlayHeader_MouseDown;control.MouseDown+=OverlayHeader_MouseDown;
                 control.MouseMove-=OverlayHeader_MouseMove;control.MouseMove+=OverlayHeader_MouseMove;
@@ -74,31 +74,61 @@ namespace MyriadMelodies
             UpdateCaptureState();
         }
 
-        private void RefreshMonitors()
+        private bool refreshingSources;
+        private string preferredProcess, preferredTitle;
+        private bool WaitingForGame => monitorSelector.SelectedItem is WaitingOption;
+        private sealed class WaitingOption
         {
-            string selected = (monitorSelector.SelectedItem as MonitorOption)?.DeviceName;
-            IntPtr selectedWindow=SelectedGameWindow?.Handle ?? IntPtr.Zero;
+            public override string ToString() => UiText.T("Genshin · ожидание игры");
+        }
+
+        private void RefreshMonitors(bool polling = false)
+        {
+            if (refreshingSources || screenCapture.IsRunning || screenCapture.IsRecovering) return;
+            var selected = monitorSelector.SelectedItem as MonitorOption;
+            var previous = SelectedGameWindow;
+            var windows = WindowCaptureTarget.FindGameWindows();
+            if (polling && WaitingForGame && windows.Count == 0) return;
+            if (WaitingForGame || previous is { IsAvailable: false }) errorStatus = null;
+            refreshingSources = true;
             monitorSelector.BeginUpdate();
             try
             {
                 monitorSelector.Items.Clear();
-                Screen[] screens = Screen.AllScreens;
-                int selectedIndex = 0;
+                int index = -1;
+                WindowCaptureTarget best = null;
+                foreach (var window in windows)
+                {
+                    if (best == null || (window.ProcessName == preferredProcess &&
+                        (best.ProcessName != preferredProcess || window.Title == preferredTitle)))
+                        best = window;
+                    if (window.Handle == previous?.Handle && window.ProcessId == previous.ProcessId)
+                    { best = window; break; }
+                }
+                foreach (var window in windows) monitorSelector.Items.Add(window);
+                if (best == null) monitorSelector.Items.Add(new WaitingOption());
+                else index = monitorSelector.Items.IndexOf(best);
+                var screens = Screen.AllScreens;
                 for (int i = 0; i < screens.Length; i++)
                 {
+                    if (screens[i].DeviceName == selected?.DeviceName) index = monitorSelector.Items.Count;
                     monitorSelector.Items.Add(new MonitorOption(screens[i], i));
-                    if (screens[i].DeviceName == selected || (selected == null && screens[i].Primary))
-                        selectedIndex = i;
                 }
-                foreach(var window in WindowCaptureTarget.FindGameWindows())
-                {
-                    int index=monitorSelector.Items.Count;
-                    monitorSelector.Items.Add(window);
-                    if(window.Handle==selectedWindow) selectedIndex=index;
-                }
-                monitorSelector.SelectedIndex = selectedIndex;
+                monitorSelector.SelectedIndex = Math.Max(0, index);
             }
-            finally { monitorSelector.EndUpdate(); }
+            finally { monitorSelector.EndUpdate(); refreshingSources = false; }
+            SourceChanged();
+        }
+
+        private void SourceChanged()
+        {
+            if (SelectedGameWindow is WindowCaptureTarget window)
+            {
+                preferredProcess = window.ProcessName;
+                preferredTitle = window.Title;
+            }
+            RecalculateCaptureRegions();
+            UpdateCaptureState();
         }
 
         private void ValidateWindowCapture()
@@ -111,22 +141,20 @@ namespace MyriadMelodies
                     Screen monitor=Array.Find(Screen.AllScreens,screen=>screen.DeviceName==captureMonitorDevice);
                     if(monitor==null)
                     {
-                        screenCapture.Stop();UpdateCaptureState();captureStatus.Text=UiText.T("● Экран отключён");return;
+                        screenCapture.Stop();SetError("● Экран отключён");return;
                     }
                     if(monitor.Bounds!=captureMonitorBounds){StartGpuCapture();UpdateCaptureState();}
-                    if(!CanSendInput())
+                    if(!CanSendInput(WindowCaptureGeometry.GetForegroundWindow()))
                     {
                         lock(inputProcessingSync){keyInput.ReleaseAll();ResetShortPressLatches();}
-                        captureStatus.Text=UiText.T("● Игра неактивна");
                     }
-                    else UpdateCaptureState();
+                    UpdateCaptureState();
                     return;
                 }
                 if(!window.IsAvailable || WindowCaptureGeometry.IsIconic(window.Handle))
                 {
                     screenCapture.Stop();keyInput.ReleaseAll();
                     UpdateCaptureState();
-                    captureStatus.Text=window.IsAvailable?UiText.T("● Окно свёрнуто"):UiText.T("● Окно закрыто");
                     return;
                 }
                 var geometry=WindowCaptureGeometry.Read(window.Handle);
@@ -139,14 +167,14 @@ namespace MyriadMelodies
                 if(WindowCaptureGeometry.GetForegroundWindow()!=window.Handle)
                 {
                     lock(inputProcessingSync){keyInput.ReleaseAll();ResetShortPressLatches();}
-                    captureStatus.Text=UiText.T("● Игра неактивна");
                 }
-                else UpdateCaptureState();
+                UpdateCaptureState();
             }
             catch(Exception exception)
             {
                 screenCapture.Stop();keyInput.ReleaseAll();
                 UpdateCaptureState();
+                SetError("● Ошибка захвата");
                 OverlayMessageDialog.ShowError(this,UiText.T("Захват окна остановлен"),exception);
             }
         }
@@ -219,7 +247,12 @@ namespace MyriadMelodies
         private void BtnMinimize_Click(object sender, EventArgs e) => WindowState = FormWindowState.Minimized;
         private void BtnClose_Click(object sender, EventArgs e) => Close();
         private void PinCheckBox_CheckedChanged(object sender, EventArgs e) => TopMost = pinCheckBox.Checked;
-        private void OpacityUpDown_ValueChanged(object sender, EventArgs e) => Opacity = (double)opacityUpDown.Value / 100;
+        private void OpacitySlider_ValueChanged(object sender, EventArgs e) => opacityUpDown.Value = opacitySlider.Value;
+        private void OpacityUpDown_ValueChanged(object sender, EventArgs e)
+        {
+            opacitySlider.Value = (int)opacityUpDown.Value;
+            Opacity = (double)opacityUpDown.Value / 100;
+        }
 
         private void OverlayHeader_MouseDown(object sender, MouseEventArgs e)
         {
@@ -270,10 +303,15 @@ namespace MyriadMelodies
         {
             bool running = screenCapture.IsRunning || screenCapture.IsRecovering;
             bool sampling = System.Threading.Volatile.Read(ref customColorSamplingInProgress) != 0;
-            if(captureSourceTimer!=null) captureSourceTimer.Enabled=running;
+            if (captureSourceTimer != null)
+            {
+                captureSourceTimer.Interval = running ? 150 : 1200;
+                captureSourceTimer.Enabled = !sampling && (running || monitorSelector.SelectedItem is not MonitorOption);
+            }
             btnStartStop.Text = running ? UiText.T("■  Стоп") : UiText.T("▶  Старт");
             btnStartStop.BackColor = running ? Color.FromArgb(218,153,141) : idleStartColor;
-            btnStartStop.Enabled = !sampling;
+            btnStartStop.Enabled = !sampling && !WaitingForGame;
+            checkColors.Enabled = !running && !sampling && !WaitingForGame;
             btnShow.Enabled = !running && !sampling;
             monitorSelector.Enabled = !running && !sampling;
             domainUpDownMode.Enabled = !running && !sampling;
@@ -281,8 +319,12 @@ namespace MyriadMelodies
             btnAddCustomColor.Enabled = !running && !sampling;
             btnResetKeys.Enabled = !running && !sampling;
             storageSelector.Enabled=settingsStore.CanChangeLocation && !running && !sampling;
-            foreach(var area in captureAreas) area.CanAssign=!running && !sampling;
-            captureStatus.Text = sampling ? UiText.T("● Считывание") : screenCapture.IsRecovering ? UiText.T("● Восстановление") : running ? UiText.T("● В работе") : UiText.T("● Готово");
+            foreach (var area in captureAreas)
+            {
+                area.CanAssign = !running && !sampling;
+                if (!running) area.SetPressed(false);
+            }
+            UpdateStatus(running, sampling);
         }
     }
 }

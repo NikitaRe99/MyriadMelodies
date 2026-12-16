@@ -628,7 +628,7 @@
     <value>12, 158</value>
   </data>
   <data name="pinCheckBox.Size" type="System.Drawing.Size, System.Drawing">
-    <value>204, 23</value>
+    <value>174, 23</value>
   </data>
   <data name="pinCheckBox.TabIndex" type="System.Int32, mscorlib">
     <value>4</value>
@@ -652,7 +652,7 @@
     <value>12, 125</value>
   </data>
   <data name="opacityLabel.Size" type="System.Drawing.Size, System.Drawing">
-    <value>216, 20</value>
+    <value>128, 20</value>
   </data>
   <data name="opacityLabel.TabIndex" type="System.Int32, mscorlib">
     <value>2</value>
@@ -723,29 +723,8 @@
   <data name="&gt;&gt;captureGeometry.ZOrder" xml:space="preserve">
     <value>5</value>
   </data>
-  <data name="fullscreenHint.Location" type="System.Drawing.Point, System.Drawing">
-    <value>12, 208</value>
-  </data>
-  <data name="fullscreenHint.Size" type="System.Drawing.Size, System.Drawing">
-    <value>316, 32</value>
-  </data>
-  <data name="fullscreenHint.TabIndex" type="System.Int32, mscorlib">
-    <value>5</value>
-  </data>
-  <data name="fullscreenHint.Text" xml:space="preserve">
+  <data name="pinCheckBox.ToolTip" xml:space="preserve">
     <value>Поверх игры: оконный режим или без рамки</value>
-  </data>
-  <data name="&gt;&gt;fullscreenHint.Name" xml:space="preserve">
-    <value>fullscreenHint</value>
-  </data>
-  <data name="&gt;&gt;fullscreenHint.Type" xml:space="preserve">
-    <value>System.Windows.Forms.Label, System.Windows.Forms, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
-  </data>
-  <data name="&gt;&gt;fullscreenHint.Parent" xml:space="preserve">
-    <value>settingsPanel</value>
-  </data>
-  <data name="&gt;&gt;fullscreenHint.ZOrder" xml:space="preserve">
-    <value>6</value>
   </data>
   <data name="languageLabel.Location" type="System.Drawing.Point, System.Drawing">
     <value>12, 13</value>
@@ -796,7 +775,7 @@
     <value>0, 200</value>
   </data>
   <data name="settingsPanel.Size" type="System.Drawing.Size, System.Drawing">
-    <value>340, 260</value>
+    <value>340, 208</value>
   </data>
   <data name="settingsPanel.TabIndex" type="System.Int32, mscorlib">
     <value>1</value>
@@ -902,7 +881,7 @@ J                 K                 L
     <value>2</value>
   </data>
   <data name="previewPanel.Location" type="System.Drawing.Point, System.Drawing">
-    <value>0, 460</value>
+    <value>0, 408</value>
   </data>
   <data name="previewPanel.Size" type="System.Drawing.Size, System.Drawing">
     <value>340, 264</value>
@@ -929,7 +908,7 @@ J                 K                 L
     <value>96, 96</value>
   </data>
   <data name="$this.ClientSize" type="System.Drawing.Size, System.Drawing">
-    <value>340, 724</value>
+    <value>340, 672</value>
   </data>
   <data name="$this.Font" type="System.Drawing.Font, System.Drawing">
     <value>Segoe UI, 9pt</value>
